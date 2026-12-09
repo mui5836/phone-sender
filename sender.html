@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="color-scheme" content="dark">
+  <title>PCへスクショ一括送信</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: #0e1013; color: #f1f5f9;
+      font-family: sans-serif; padding: 20px;
+      display: flex; flex-direction: column; gap: 16px;
+      max-width: 480px; margin: 0 auto;
+    }
+    h1 { font-size: 1.2rem; text-align: center; color: #e2e8f0; padding-bottom: 8px; border-bottom: 1px solid #242832; }
+    .box { background: #15181e; border: 1px solid #252a34; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    label { font-size: 0.85rem; color: #94a3b8; font-weight: bold; }
+    input[type="text"] {
+      width: 100%; background: #0a0c0e; border: 1px solid #334155; color: #fff;
+      padding: 12px; border-radius: 8px; font-size: 1rem; outline: none;
+    }
+    input[type="text"]:focus { border-color: #3b82f6; }
+    .file-btn {
+      display: block; width: 100%; text-align: center;
+      background: #1e293b; border: 2px dashed #475569; color: #e2e8f0;
+      padding: 24px 12px; border-radius: 10px; font-size: 1rem; font-weight: bold; cursor: pointer;
+    }
+    .file-btn:active { background: #334155; }
+    .send-btn {
+      width: 100%; background: #2563eb; border: none; color: #fff;
+      padding: 16px; border-radius: 10px; font-size: 1.05rem; font-weight: bold; cursor: pointer;
+    }
+    .send-btn:disabled { background: #1e293b; color: #64748b; }
+    .status {
+      background: #0a0c0e; border: 1px solid #242832; border-radius: 8px;
+      padding: 12px; font-size: 0.9rem; color: #cbd5e1; min-height: 60px;
+      white-space: pre-wrap; line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <h1>📱 → 💻 PCへスクショ一括送信</h1>
+
+  <div class="box">
+    <label for="sync-id">1. PCと同じ「合言葉（半角英数字）」</label>
+    <input type="text" id="sync-id" placeholder="例: pspmu999" oninput="localStorage.setItem('mva_sender_id', this.value.trim())">
+  </div>
+
+  <div class="box">
+    <label>2. 送りたいスクショを選ぶ（複数OK）</label>
+    <label class="file-btn">
+      🖼️ アルバムから画像を選択する
+      <input type="file" id="file-input" accept="image/*" multiple style="display: none;" onchange="updateFileCount()">
+    </label>
+    <div id="file-count" style="text-align: center; font-size: 0.9rem; color: #94a3b8;">選択中: 0枚</div>
+    <button id="send-btn" class="send-btn" onclick="sendFiles()" disabled>🚀 PCへ一括送信する</button>
+  </div>
+
+  <div class="status" id="status">待機中：合言葉を入れて画像を選んでください</div>
+
+  <script>
+    const idInput = document.getElementById('sync-id');
+    idInput.value = localStorage.getItem('mva_sender_id') || '';
+
+    function updateFileCount() {
+      const files = document.getElementById('file-input').files;
+      document.getElementById('file-count').textContent = `選択中: ${files.length}枚`;
+      document.getElementById('send-btn').disabled = files.length === 0;
+    }
+
+    function log(msg) {
+      document.getElementById('status').textContent = msg;
+    }
+
+    function sendFiles() {
+      const syncId = idInput.value.trim();
+      const files = document.getElementById('file-input').files;
+      if (!syncId) { alert('PCと同じ合言葉を入力してください'); return; }
+      if (files.length === 0) return;
+
+      const btn = document.getElementById('send-btn');
+      btn.disabled = true;
+      log('🔄 PCを探して接続しています...');
+
+      const peer = new Peer();
+      peer.on('open', () => {
+        const conn = peer.connect('mva-pc-' + syncId, { reliable: true });
+        conn.on('open', async () => {
+          for (let i = 0; i < files.length; i++) {
+            log(`📤 送信中... (${i + 1} / ${files.length} 枚目)`);
+            const buf = await files[i].arrayBuffer();
+            conn.send({ type: 'image', file: buf, mime: files[i].type });
+            await new Promise(r => setTimeout(r, 150));
+          }
+          log(`✅ ${files.length}枚の送信が完了しました！\nPCの画面を確認してください。`);
+          document.getElementById('file-input').value = '';
+          updateFileCount();
+          setTimeout(() => peer.destroy(), 2000);
+        });
+        conn.on('error', (err) => {
+          log('❌ 送信エラーが発生しました: ' + err);
+          btn.disabled = false;
+        });
+      });
+
+      peer.on('error', (err) => {
+        log('❌ PCが見つかりません。\n・PC側の画面が開いているか\n・合言葉が一致しているか確認してください。');
+        btn.disabled = false;
+      });
+    }
+  </script>
+</body>
+</html>
