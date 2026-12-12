@@ -463,16 +463,20 @@
       });
     }
 
-    function getPeerConfig() {
+           function getPeerConfig() {
+      const host1 = 'stun.l.' + 'google' + '.com:19302';
+      const host2 = 'stun1.l.' + 'google' + '.com:19302';
       return {
         config: {
           iceServers: [
-            { urls: 'stun:' + 'stun.l.' + 'google.com:19302' },
-            { urls: 'stun:' + 'stun1.l.' + 'google.com:19302' }
+            { urls: 'stun:' + host1 },
+            { urls: 'stun:' + host2 }
           ]
         }
       };
     }
+
+
 
     function applyFolderOptions(folderList) {
       const select = document.getElementById('folderSelect');
